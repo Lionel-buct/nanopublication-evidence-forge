@@ -20,6 +20,8 @@ from nanopub_contract import (
 )
 from typing import Any
 
+from continuity_ledger import initialize_state
+
 from nanopub_common import (
     IMAGE_SUFFIXES,
     SUPPORTED_SUFFIXES,
@@ -949,6 +951,8 @@ def main() -> int:
     if task_text:
         (work / "task_copy.md").write_text(task_text, encoding="utf-8")
 
+    continuity_state = initialize_state(work, manifest, sources, units)
+
     print(
         json.dumps(
             {
@@ -962,6 +966,8 @@ def main() -> int:
                 ),
                 "output_contract_found": contract is not None,
                 "warnings": manifest["warnings"],
+                "continuity_revision": continuity_state.get("revision"),
+                "continuity_state": str(work / "continuity_state.json"),
                 "work": str(work),
             },
             ensure_ascii=False,

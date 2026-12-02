@@ -1,14 +1,23 @@
 {
   "schema_version": "nanopublication-config/1.1",
-  "skill_version": "1.1.1",
+  "skill_version": "1.2.0",
   "pipeline": {
     "runtime_probe_script": "scripts/runtime_probe.py",
     "prepare_script": "scripts/prepare_case.py",
     "ocr_merge_script": "scripts/merge_ocr.py",
     "validator_script": "scripts/validate_nanopubs.py",
     "finalizer_script": "scripts/finalize_result.py",
+    "continuity_script": "scripts/continuity_ledger.py",
     "default_work_dir": "/app/work",
     "default_output": "/app/output/result.json"
+  },
+  "continuity": {
+    "state_file": "continuity_state.json",
+    "receipt_file": "continuity_receipt.json",
+    "checkpoint_dir": "checkpoints",
+    "invalidate_on_input_or_source_change": true,
+    "reject_explicit_locator_mismatch": true,
+    "require_receipt_verification": true
   },
   "pdf": {
     "render_empty_pages": true,

@@ -8,6 +8,7 @@
 | 结果正确性 | 15 | 受控关系词表、主体/客体方向检查、条件保留、证据原句绑定 | `validation.json`、`evidence_ledger.jsonl` |
 | 结果完整性 | 5 | 覆盖断言、主体、关系、客体、证据位置、来源元数据、置信依据、ID | `references/field-dictionary.md` |
 | 结果可核验性 | 5 | 页码、块 ID、字符区间、来源 SHA-256、证据引文 | `sources.json`、`source_units.jsonl` |
+| 结果可核验性（交付层） | 附加 | 结果文件与独立回执绑定，来源或草稿变更使旧证据失效 | `continuity_state.json`、`continuity_receipt.json` |
 
 ## 2. 使用增益（25 分）
 
@@ -44,6 +45,8 @@
 | 调用与易用性 | 3 | `SKILL.md` 给出完整命令、输入输出和最小调用示例 |
 | 运行稳定性 | 4 | 纯本地、无网络 smoke test；PDF 双路径抽取；稳定 ID；陈旧校验保护 |
 | 异常处理 | 3 | 扫描页 OCR、缺文件、证据找不到、跨图表、冲突、字段缺失均有明确处置 |
+
+Continuity 层额外解决中断恢复与交付后篡改检测：`status` 返回已完成/已接受断言，`verify` 检查结果是否仍与回执一致。
 
 ## 5. 生态贡献（10 分）
 

@@ -76,6 +76,14 @@ PDF 常见问题：
 - 新增来源或 OCR 文本后，重新校验，不复用旧证据位置。
 - 旧结果如需替代，使用 `lineage.supersedes`。
 
+Continuity 状态位于 `/app/work/continuity_state.json`。中断后先运行：
+
+```bash
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" status --work /app/work
+```
+
+按 `completed_nanopubs`、`accepted_nanopubs`、`freshness` 和 `handoff.next_action` 恢复。来源、案例、任务或草稿哈希改变时，旧校验门视为失效；不得只重写时间戳继续复用。
+
 ## 9. 资源预算
 
 运行时预算有限：
@@ -87,7 +95,18 @@ PDF 常见问题：
 - 只对断言候选附近做深度阅读；
 - 控制单条断言和证据长度。
 
-## 10. 失败时的最小可交付
+
+## 10. 交付回执
+
+`finalize_result.py` 写出的 `continuity_receipt.json` 绑定 `result.json` 的精确 SHA-256。交付前运行：
+
+```bash
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" verify --receipt /app/output/continuity_receipt.json
+```
+
+结果文件被任何编辑、格式化或人工修补后，回执都会不匹配，必须重新校验并生成新结果。
+
+## 11. 失败时的最小可交付
 
 即使无法完成全部任务，也应尽早写出：
 

@@ -12,6 +12,7 @@ Public repository: <https://github.com/Lionel-buct/nanopublication-evidence-forg
 - 页码、块、字符区间定位；
 - 论文/作者/年份/版本/哈希来源链；
 - 机器可读 `result.json`；
+- Continuity 式状态、证据新鲜度、断点恢复和 SHA-256 交付回执；
 - 错误、冲突、不确定性和人工接管点。
 
 ## 适用场景
@@ -37,6 +38,10 @@ PYTHON_BIN="$(command -v python3 || command -v python)"
 # 阅读 /app/work/case_brief.md、case_manifest.json、source_units.jsonl
 # 根据实际材料完成 /app/work/draft_result.json
 
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" checkpoint \
+  --work /app/work \
+  --draft /app/work/draft_result.json
+
 "$PYTHON_BIN" "$SKILL_DIR/scripts/validate_nanopubs.py" \
   --draft /app/work/draft_result.json \
   --work /app/work \
@@ -46,6 +51,9 @@ PYTHON_BIN="$(command -v python3 || command -v python)"
   --draft /app/work/draft_result.json \
   --work /app/work \
   --out /app/output/result.json
+
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" verify \
+  --receipt /app/output/continuity_receipt.json
 ```
 
 ## 文件说明
@@ -54,6 +62,8 @@ PYTHON_BIN="$(command -v python3 || command -v python)"
 submission/
 ├── SKILL.md
 ├── README.md
+├── CONTINUITY.md
+├── THIRD_PARTY_NOTICES.md
 ├── runtime_probe.sh
 ├── GAIN.md
 ├── MINIMAL_USAGE.md
@@ -78,6 +88,8 @@ submission/
 │   ├── merge_ocr.py
 │   ├── validate_nanopubs.py
 │   ├── finalize_result.py
+│   ├── continuity_ledger.py
+│   ├── continuity_test.py
 │   ├── runtime_probe.py
 │   ├── smoke_test.py
 │   ├── regression_test.py
@@ -91,6 +103,8 @@ submission/
 ```
 
 ## 方法
+Continuity 只负责运行状态、证据新鲜度和交付绑定，不替代科学语义判断；上游来源与 MIT 归属见 `CONTINUITY.md` 和 `THIRD_PARTY_NOTICES.md`。
+
 ## 运行前检查
 
 ```bash
@@ -186,6 +200,8 @@ bash runtime_probe.sh --create-dirs
 ```bash
 PYTHON_BIN="$(command -v python3 || command -v python)"
 "$PYTHON_BIN" scripts/smoke_test.py
+"$PYTHON_BIN" scripts/regression_test.py
+"$PYTHON_BIN" scripts/continuity_test.py
 ```
 
 当前测试覆盖：
@@ -201,15 +217,24 @@ PYTHON_BIN="$(command -v python3 || command -v python)"
 - 提交资源、UTF-8、符号链接和敏感路径检查。
 - 空 OCR 文本降级和 `schema_validation` 契约字段检查；
 - JSON 语法、SKILL frontmatter、20 条示例和运行环境探测。
+- Continuity 状态、来源变更失效、显式定位错误、重复 ID、断点恢复和结果回执篡改检测。
 
 ## 维护
 
-- 版本：`1.1.1`
+- 版本：`1.2.0`
 - 词表版本：`1.1.0`
 - 修改关系词表后，必须重跑 smoke test 和真实 PDF 页级测试。
 - 新增字段时同步更新 `references/field-dictionary.md` 和 `references/output-schema.md`。
 - 保持示例为合成内容，并明确标注。
 - 不写入个人路径、Token、密码或平台私有材料。
+
+### 1.2.0
+
+- 增加 Continuity 式 `continuity_state.json`、任务状态、断点快照和恢复提示。
+- 来源、案例、任务或草稿改变后，旧证据和旧校验门自动失效。
+- 显式页码、块、字符定位与引文不一致时拒绝通过；重复断言 ID 报错。
+- 新增 `continuity_receipt.json`，按 SHA-256 绑定最终结果并检测事后修改。
+- 新增 7 组专项测试和 Continuity 上游 MIT 归属说明。
 
 ### 1.1.1
 

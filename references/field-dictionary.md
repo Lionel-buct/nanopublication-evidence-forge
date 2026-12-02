@@ -20,8 +20,11 @@
 | `output_contract` | any | 是 | 原样保留输入中的输出契约 |
 | `artifact_manifest` | object | 是 | 输出路径、schema 哈希和证据行数 |
 | `schema_validation` | object | 否 | 内部 JSON Schema 检查结果 |
+| `continuity` | object | 否 | Continuity 状态、任务、证据新鲜度和回执路径 |
 | `change_log` | array | 是 | 版本、修复和结果变化记录 |
 | `generated_at` | string | 是 | UTC ISO-8601 时间 |
+
+`continuity_receipt.json` 是独立交付文件，不属于 `result.json` 自包含字段。它记录结果、校验文件、状态文件、来源指纹和任务状态的 SHA-256；结果文件事后被修改时回执校验必须失败。
 
 如果案例契约要求额外字段，必须通过 `contract_fields` 以原字段名并入最终结果的顶层。不得翻译、重命名或省略契约字段。
 
@@ -91,6 +94,20 @@
 - `partial`：有真实结果，但仍有 OCR、缺页、证据不足、字段缺失或人工复核项。
 - `unable`：材料无法读取，或关键输入无法获得，不能负责任地生成主结果。
 - `refused`：请求超出输入材料、需要编造、需要违反平台规则或无法安全回答。
+
+### Continuity 运行状态
+
+| 字段 | 类型 | 含义 |
+|---|---|---|
+| `state_revision` | integer | 每次重新准备案例时递增 |
+| `task_status` | object | `T1` 准备、`T2` 写作、`T3` 校验、`T4` 交付 |
+| `freshness` | enum | `fresh` / `stale` / `missing` |
+| `checkpoint.completed_nanopubs` | array | 已形成草稿且可恢复的断言 ID |
+| `checkpoint.accepted_nanopubs` | array | 当前校验门通过的断言 ID |
+| `validation_gate` | object | 草稿、校验报告和断言集合的哈希绑定 |
+| `receipt_path` | string | 独立交付回执路径 |
+
+来源、案例、任务、草稿、校验报告或已校验断言集合任一改变，都会使旧完成证据失效。
 
 ## 7. 不可接受字段写法
 

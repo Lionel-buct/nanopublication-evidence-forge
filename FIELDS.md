@@ -24,6 +24,7 @@ The authoritative machine schema is `schemas/result.schema.json` (`nanopublicati
 | `generated_at` | string | yes | UTC ISO-8601 timestamp |
 | `artifact_manifest` | object | yes | Output paths, schema hash and evidence count |
 | `schema_validation` | object | no | Internal schema check result |
+| `continuity` | object | no | Task state, source freshness, checkpoint, validation gate and receipt path |
 
 Case-specific required fields are promoted from `draft_result.contract_fields` to the root with their original names. Reserved result fields cannot be overwritten by contract fields.
 
@@ -44,3 +45,5 @@ Case-specific required fields are promoted from `draft_result.contract_fields` t
 Assertion requires `text`, `subject`, `relation`, `object`, `claim_type`, `polarity`, `conditions` and `quantifiers`. Evidence requires `evidence_id`, `source_id`, `page`, `block_id`, `char_start`, `char_end`, `quote`, `relation_to_claim`, `minimality`, `match`, `sufficiency_rationale` and `locator`.
 
 A quote must occur in the supplied source. A locator must point to the same source and page. A direct-support rationale must explain why the quote alone is sufficient. The complete definitions and accepted enums are in `references/field-dictionary.md`.
+
+`continuity_receipt.json` is a separate delivery artifact. It records the exact `result.json` SHA-256, validation hash, source fingerprint and task status. Verify it after finalization; any later result edit causes a receipt mismatch.

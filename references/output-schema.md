@@ -21,6 +21,7 @@
   "change_log": [],
     "artifact_manifest": {},
     "schema_validation": {},
+    "continuity": {},
   "generated_at": "YYYY-MM-DDTHH:MM:SS+00:00"
 }
 ```
@@ -31,6 +32,8 @@
 ## 1.1 `artifact_manifest` and schema checks
 
 `artifact_manifest` records the output paths, result schema hash, schema version and evidence row count. `schema_validation` records the internal contract check. Neither field is a substitute for case-specific `output_contract` validation.
+
+`continuity` records the state revision, per-task status, source freshness, checkpoint IDs, validation-gate hashes and the path to the separate `continuity_receipt.json`. The receipt must be kept beside `result.json`, because it binds the exact result bytes by SHA-256.
 
 用于回答案例直接提出的问题，不替代 `nanopublications`。
 

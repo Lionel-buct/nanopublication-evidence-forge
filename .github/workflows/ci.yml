@@ -22,3 +22,7 @@ jobs:
         run: python scripts/check_submission.py --root .
       - name: Run regression suite
         run: python scripts/smoke_test.py
+      - name: Run semantic regressions
+        run: python scripts/regression_test.py
+      - name: Run continuity receipt tests
+        run: python scripts/continuity_test.py

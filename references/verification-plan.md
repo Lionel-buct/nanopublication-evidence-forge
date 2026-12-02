@@ -8,6 +8,7 @@
 PYTHON_BIN="$(command -v python3 || command -v python)"
 "$PYTHON_BIN" scripts/smoke_test.py
 "$PYTHON_BIN" scripts/regression_test.py
+"$PYTHON_BIN" scripts/continuity_test.py
 "$PYTHON_BIN" scripts/check_submission.py
 bash runtime_probe.sh --create-dirs
 ```
@@ -33,6 +34,8 @@ bash runtime_probe.sh --create-dirs
 8. `empty_ocr_is_partial`：空 OCR 文本不会被当作成功，并保留待人工接管页。
 
 `regression_test.py` 另提供 12 项回归，覆盖运行时探测、数字 `case_id`、数值丢失、范围丢失、否定反转、因果过强、缺少理由、来源元数据持久化、`schema_validation` 契约、嵌套契约类型、比较基线、草稿产物排除和 OCR 重建。
+
+`continuity_test.py` 提供 7 项专项回归，覆盖最终结果被改动后的回执失配、显式字符定位错误、来源文件改变或缺失后的证据失效、中断后的已完成断言恢复、重复断言 ID 拒绝、契约字段缺失和零断言降级。
 
 ## 2. PDF 页级验证
 

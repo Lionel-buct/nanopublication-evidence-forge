@@ -18,6 +18,9 @@ The pipeline deliberately separates deterministic checks from scientific judgmen
 - scope and condition overlap;
 - source metadata completeness;
 - stale draft detection before finalization;
+- case, task and source SHA-256 freshness checks;
+- duplicate `nanopub_id` detection and explicit locator consistency;
+- checkpoint completion and independent result receipt verification;
 - the case-specific `output_contract` and internal `schemas/result.schema.json`.
 
 These checks produce machine-readable `errors[]`, `warnings[]`, `quality_report` and `semantic_risk_counts`.
@@ -49,3 +52,4 @@ These decisions cannot be proven by string matching. The final output therefore 
 - Soft metadata warnings remain visible and do not get rewritten as facts.
 - A missing source or unrecoverable OCR page goes to `unresolved` with a human action.
 - A result is never labeled `success` merely because the JSON schema passes.
+- If `result.json` changes after a receipt is written, `continuity_ledger.py verify` reports a mismatch; the fix is to rerun validation and finalization, not edit the receipt.

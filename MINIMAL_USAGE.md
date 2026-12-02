@@ -36,6 +36,10 @@ If a page has no text layer, follow `references/reliability.md`, place OCR text 
 Validate and finalize:
 
 ```bash
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" checkpoint \
+  --work /app/work \
+  --draft /app/work/draft_result.json
+
 "$PYTHON_BIN" "$SKILL_DIR/scripts/validate_nanopubs.py" \
   --draft /app/work/draft_result.json \
   --work /app/work \
@@ -45,6 +49,9 @@ Validate and finalize:
   --draft /app/work/draft_result.json \
   --work /app/work \
   --out /app/output/result.json
+
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" verify \
+  --receipt /app/output/continuity_receipt.json
 ```
 
 ## Expected output
@@ -54,6 +61,7 @@ Validate and finalize:
 /app/output/evidence_ledger.jsonl
 /app/output/evidence_table.csv
 /app/output/result_summary.md
+/app/output/continuity_receipt.json
 ```
 
 `result.json` retains the input `case_id` without changing its JSON type and contains every required `output_contract` field. Validation warnings are not hidden: strong risks downgrade the result to `partial`.
@@ -65,5 +73,6 @@ Validate and finalize:
 ```bash
 "$PYTHON_BIN" scripts/smoke_test.py
 "$PYTHON_BIN" scripts/regression_test.py
+"$PYTHON_BIN" scripts/continuity_test.py
 "$PYTHON_BIN" scripts/check_submission.py
 ```

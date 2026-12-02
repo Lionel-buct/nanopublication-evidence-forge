@@ -51,6 +51,9 @@ Runtime outputs:
 - `/app/work/draft_result.json`: authored answer and nanopublication draft.
 - `/app/work/validation.json`: mechanical validation report.
 - `/app/output/result.json`: final structured deliverable.
+- `/app/work/continuity_state.json`: task state, source freshness, checkpoint and validation gate.
+- `/app/work/checkpoints/*.json`: immutable snapshots of incomplete drafts.
+- `/app/output/continuity_receipt.json`: independent SHA-256 receipt for the final result.
 - `/app/output/evidence_ledger.jsonl`: flattened evidence ledger.
 - `/app/output/evidence_table.csv`: human-reviewable evidence table.
 
@@ -86,6 +89,8 @@ head -n 40 /app/work/source_units.jsonl
 ```
 
 The script writes `source_units.jsonl`. Every unit contains `unit_id`, `source_id`, `page`, `block_index`, `char_start`, `char_end` and verbatim `text`. After validation, each evidence locator uses the unit's `unit_id` as `block_id`.
+
+`prepare_case.py` also writes `continuity_state.json`. It registers the case, task and source SHA-256 values and creates four tracked tasks: prepare, author, validate and finalize. Treat this state as the execution control plane, not as source material.
 
 ### 2. Handle OCR pages honestly
 
@@ -230,7 +235,9 @@ Validation checks include:
 Mechanical checks do not prove scientific truth. Semantic review remains required.
 
 The final schema version is `nanopublication-result/1.1`. `finalize_result.py` checks the case contract recursively, validates the internal schema, writes `artifact_manifest`, and records both `mechanical_checks_only` and `semantic_review_required`.
-Package release is `1.1.1`; the result schema remains `nanopublication-result/1.1` for compatibility.
+Package release is `1.2.0`; the result schema remains `nanopublication-result/1.1` for compatibility and adds an optional `continuity` object.
+
+Validation writes or refreshes the Continuity checkpoint and validation gate. A changed case, task, source or draft invalidates the earlier gate. Duplicate `nanopub_id` values and explicit page/block/character locators that disagree with the located quote are errors.
 
 ### 8. Finalize the contract-compliant result
 
@@ -243,9 +250,14 @@ Package release is `1.1.1`; the result schema remains `nanopublication-result/1.
 
 The finalizer blocks stale drafts (changed after validation), checks `case_id`, checks every required `output_contract` field, writes the evidence ledger and downgrades an incomplete success to `partial`.
 
+It also checks the Continuity gate and writes `/app/output/continuity_receipt.json`. The receipt binds the exact `result.json` bytes, validation bytes, source fingerprint and task states by SHA-256. The receipt is separate because embedding its own hash inside the hashed result would be circular.
+
 ### 9. Final inspection
 
 ```bash
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" verify \
+  --receipt /app/output/continuity_receipt.json
+
 "$PYTHON_BIN" - <<'PY'
 import json
 p = "/app/output/result.json"
@@ -262,6 +274,24 @@ PY
 ```
 
 Do not deliver a success claim if `contract_validation.status` is `failed`.
+
+### 10. Resume or inspect state
+
+If a run is interrupted, inspect the durable state before repeating work:
+
+```bash
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" status --work /app/work
+```
+
+A partial draft can also be snapshotted explicitly:
+
+```bash
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" checkpoint \
+  --work /app/work \
+  --draft /app/work/draft_result.json
+```
+
+Resume from the recorded `completed_nanopubs`; do not regenerate assertions whose current draft bytes still match the checkpoint.
 
 ## Source metadata
 
@@ -309,6 +339,8 @@ Before calling the result complete, verify:
 - `references/reliability.md`: exceptions and recovery.
 - `references/evaluation-matrix.md`: how the workflow maps to the 100-point rubric.
 - `references/verification-plan.md`: positive, negative and regression checks.
+- `CONTINUITY.md`: Continuity-derived state, freshness, checkpoint and receipt layer.
+- `THIRD_PARTY_NOTICES.md`: upstream MIT notice and adaptation boundary.
 - `scripts/runtime_probe.py` and `runtime_probe.sh`: offline capability and directory readiness check.
 - `GAIN.md`: what the workflow changes and how the gain can be verified without inventing scores.
 - `MINIMAL_USAGE.md`: shortest executable workflow.
@@ -325,6 +357,8 @@ PYTHON_BIN="$(command -v python3 || command -v python)"
 bash "$SKILL_DIR/runtime_probe.sh" --create-dirs
 "$PYTHON_BIN" "$SKILL_DIR/scripts/prepare_case.py" --case /input/case.json --input-root /input --work /app/work --render-empty-pages
 # Author /app/work/draft_result.json from the actual sources.
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" checkpoint --work /app/work --draft /app/work/draft_result.json
 "$PYTHON_BIN" "$SKILL_DIR/scripts/validate_nanopubs.py" --draft /app/work/draft_result.json --work /app/work --strict
 "$PYTHON_BIN" "$SKILL_DIR/scripts/finalize_result.py" --draft /app/work/draft_result.json --work /app/work --out /app/output/result.json
+"$PYTHON_BIN" "$SKILL_DIR/scripts/continuity_ledger.py" verify --receipt /app/output/continuity_receipt.json
 ```

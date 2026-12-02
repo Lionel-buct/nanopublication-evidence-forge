@@ -274,6 +274,33 @@
     },
     "schema_validation": {
       "type": "object"
+    },
+    "continuity": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "state_revision",
+        "task_status",
+        "freshness",
+        "receipt_path"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "continuity-evidence-state/1.0"
+        },
+        "state_revision": {
+          "type": ["integer", "null"]
+        },
+        "task_status": {
+          "type": "object"
+        },
+        "freshness": {
+          "enum": ["fresh", "stale", "missing"]
+        },
+        "receipt_path": {
+          "type": ["string", "null"]
+        }
+      }
     }
   },
   "$defs": {

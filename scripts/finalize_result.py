@@ -9,6 +9,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from continuity_ledger import (
+    continuity_summary,
+    gate_issues as continuity_gate_issues,
+    record_delivery,
+)
 from nanopub_common import compact_text, load_json, sha256_file, utc_now, write_json, write_jsonl
 from nanopub_contract import (
     contract_checklist,
@@ -37,6 +42,7 @@ PRESERVED_RESULT_FIELDS = {
     "generated_at",
     "artifact_manifest",
     "schema_validation",
+    "continuity",
 }
 STRONG_PARTIAL_WARNINGS = {
     "assertion_too_long",
@@ -262,6 +268,8 @@ def main() -> int:
     claims = validated_claims_document.get("nanopublications", [])
 
     contract_errors: list[str] = []
+    continuity_problems = continuity_gate_issues(work, draft_path, validation_path)
+    contract_errors.extend(issue_messages(continuity_problems))
     if not args.allow_stale_validation:
         current_hash = sha256_file(draft_path)
         if current_hash != validation.get("draft_sha256"):
@@ -292,6 +300,10 @@ def main() -> int:
         conflicts,
         warning_codes,
     )
+
+    continuity = continuity_summary(work, out_path)
+    continuity.setdefault("task_status", {})["T4"] = "done"
+    continuity["receipt_status"] = "written_after_result"
 
     result: dict[str, Any] = dict(contract_fields)
     result.update(
@@ -336,6 +348,7 @@ def main() -> int:
                 "unresolved_inputs": manifest.get("unresolved_inputs", []),
             },
             "output_contract": contract,
+            "continuity": continuity,
             "change_log": draft.get("change_log")
             if isinstance(draft.get("change_log"), list) and draft.get("change_log")
             else [
@@ -377,6 +390,8 @@ def main() -> int:
         "result_schema_sha256": sha256_file(
             Path(__file__).resolve().parent.parent / "schemas" / "result.schema.json"
         ),
+        "continuity_state_path": str(work / "continuity_state.json"),
+        "continuity_receipt_path": str(out_path.parent / "continuity_receipt.json"),
         "skill_schema": SCHEMA_VERSION,
         "evidence_row_count": sum(
             len(claim.get("evidence", []))
@@ -446,6 +461,7 @@ def main() -> int:
     (out_path.parent / "result_summary.md").write_text(
         "\n".join(summary_lines) + "\n", encoding="utf-8"
     )
+    record_delivery(work, out_path, validation_path)
     print(
         json.dumps(
             {

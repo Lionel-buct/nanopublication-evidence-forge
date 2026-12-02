@@ -13,10 +13,13 @@ All examples in this directory are synthetic. They are not formal case results, 
 
 ## How to use them
 
+At runtime the pipeline also creates `continuity_state.json` and `continuity_receipt.json` under the work/output directories. They are execution artifacts, not synthetic source files or answer examples.
+
 1. Run `scripts/smoke_test.py` to confirm the positive and negative paths.
 2. Read `demo_source.txt` and compare it with `assertion-samples.json`.
 3. Inspect `illustrative-output.json` for field names, locator shape and review metadata.
-4. Run the pipeline on the actual `/input` materials. Do not copy synthetic text into an official result.
+4. Verify a finalized result with `scripts/continuity_ledger.py verify`; any later edit must cause a mismatch.
+5. Run the pipeline on the actual `/input` materials. Do not copy synthetic text into an official result.
 
 ## Minimal falsification drill
 

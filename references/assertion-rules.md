@@ -130,6 +130,7 @@ normalized_assertion_text | subject_name | relation | object_name
 处理规则：
 
 - 完全相同的断言：保留信息更完整、证据更直接的一条，另一条写 `duplicate_of`。
+- `nanopub_id` 必须唯一；同一 ID 不能代表不同断言或不同版本。
 - 主体相同、客体不同：不是重复，保留。
 - 条件不同：不是重复；条件必须进入 `conditions`。
 - 同一断言的不同来源：保留多条证据，并用 `complementary` 或 `supports` 记录来源关系。
@@ -170,6 +171,7 @@ normalized_assertion_text | subject_name | relation | object_name
 - 词表映射；
 - 引文是否能在文本中定位；
 - 页码、块和字符偏移；
+- 显式给出的页码、块 ID 或字符区间是否与定位结果一致；不一致时拒绝通过；
 - 证据长度和重复项。
 
 它不能检查：

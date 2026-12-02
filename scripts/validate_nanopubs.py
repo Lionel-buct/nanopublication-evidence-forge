@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from continuity_ledger import freshness_report, record_validation
+
 from nanopub_common import (
     clause_markers,
     association_markers,
@@ -259,6 +261,9 @@ def validate_claim(
     for evidence_index, evidence in enumerate(evidence_items, start=1):
         quote = compact_text(evidence.get("quote") or evidence.get("text"))
         item_errors: list[dict[str, Any]] = []
+        declared_locator = (
+            evidence.get("locator") if isinstance(evidence.get("locator"), dict) else {}
+        )
         if not quote:
             errors.append(
                 {
@@ -307,6 +312,8 @@ def validate_claim(
             source_id = str(matched_unit["source_id"])
         source = source_by_id[source_id]
         page_number = evidence.get("page")
+        if page_number is None:
+            page_number = declared_locator.get("page")
         if page_number is not None:
             try:
                 page_number = int(page_number)
@@ -314,11 +321,13 @@ def validate_claim(
                 page_number = None
         if page_number is not None and matched_unit.get("page") is not None:
             if int(matched_unit["page"]) != page_number:
-                warnings.append(
+                errors.append(
                     {
-                        "code": "page_locator_corrected",
+                        "code": "explicit_page_locator_mismatch",
                         "message": f"Evidence page was {page_number}; match is on page {matched_unit['page']}.",
                         "evidence_index": evidence_index,
+                        "declared": page_number,
+                        "actual": matched_unit["page"],
                     }
                 )
         page_number = matched_unit.get("page")
@@ -379,6 +388,47 @@ def validate_claim(
         else:
             full_start = matched_unit.get("char_start", 0) + location.get("start", 0)
             full_end = matched_unit.get("char_start", 0) + location.get("end", len(quote))
+
+        declared_block = compact_text(
+            evidence.get("block_id") or declared_locator.get("block_id")
+        )
+        if declared_block and declared_block != compact_text(matched_unit.get("unit_id")):
+            errors.append(
+                {
+                    "code": "explicit_block_locator_mismatch",
+                    "message": "The explicit block_id does not contain the quoted evidence.",
+                    "evidence_index": evidence_index,
+                    "declared": declared_block,
+                    "actual": matched_unit.get("unit_id"),
+                }
+            )
+        for field, actual_value in (("char_start", full_start), ("char_end", full_end)):
+            declared_value = evidence.get(field)
+            if declared_value is None:
+                declared_value = declared_locator.get(field)
+            if declared_value is None:
+                continue
+            try:
+                declared_value = int(declared_value)
+            except (TypeError, ValueError):
+                errors.append(
+                    {
+                        "code": "invalid_explicit_locator",
+                        "message": f"{field} must be an integer when supplied.",
+                        "evidence_index": evidence_index,
+                    }
+                )
+                continue
+            if declared_value != actual_value:
+                errors.append(
+                    {
+                        "code": f"explicit_{field}_locator_mismatch",
+                        "message": f"The explicit {field} does not match the located quote.",
+                        "evidence_index": evidence_index,
+                        "declared": declared_value,
+                        "actual": actual_value,
+                    }
+                )
 
         item = dict(evidence)
         item.update(
@@ -699,6 +749,18 @@ def main() -> int:
     for unit in units:
         units_by_source.setdefault(str(unit["source_id"]), []).append(unit)
 
+    all_errors: list[dict[str, Any]] = []
+    all_warnings: list[dict[str, Any]] = []
+    freshness = freshness_report(work)
+    if freshness.get("status") == "stale":
+        all_errors.extend(freshness.get("issues", []))
+    elif freshness.get("status") == "missing":
+        all_warnings.append(
+            {
+                "code": "continuity_state_missing",
+                "message": "No continuity state was found; freshness could not be checked.",
+            }
+        )
     metadata_errors, metadata_warnings = apply_source_metadata_overrides(sources, draft)
     # Persist validated metadata overrides so finalize_result.py reads the same
     # source registry that the validator checked, instead of stale prepare output.
@@ -715,11 +777,10 @@ def main() -> int:
     )
     claims = normalize_claims(draft)
     validated_claims: list[dict[str, Any]] = []
-    all_errors: list[dict[str, Any]] = []
-    all_warnings: list[dict[str, Any]] = []
     all_errors.extend(metadata_errors)
     all_warnings.extend(metadata_warnings)
     dedupe: dict[str, str] = {}
+    seen_claim_ids: dict[str, int] = {}
     duplicates: list[dict[str, Any]] = []
 
     for index, claim in enumerate(claims, start=1):
@@ -749,6 +810,37 @@ def main() -> int:
             )
         else:
             dedupe[dedupe_key] = normalized["nanopub_id"]
+        normalized_id = compact_text(normalized.get("nanopub_id"))
+        if normalized_id in seen_claim_ids:
+            id_error = {
+                "code": "duplicate_nanopub_id",
+                "message": "The same nanopub_id is reused by different assertion entries.",
+                "claim_index": index,
+                "first_claim_index": seen_claim_ids[normalized_id],
+                "nanopub_id": normalized_id,
+            }
+            all_errors.append(id_error)
+            errors.append(id_error)
+        else:
+            seen_claim_ids[normalized_id] = index
+        evidence_ids = [
+            compact_text(item.get("evidence_id"))
+            for item in normalized.get("evidence", [])
+            if compact_text(item.get("evidence_id"))
+        ]
+        repeated_evidence_ids = sorted(
+            {value for value in evidence_ids if evidence_ids.count(value) > 1}
+        )
+        if repeated_evidence_ids:
+            evidence_id_error = {
+                "code": "duplicate_evidence_id",
+                "message": "Evidence IDs must be unique within one assertion.",
+                "claim_index": index,
+                "nanopub_id": normalized_id,
+                "evidence_ids": repeated_evidence_ids,
+            }
+            all_errors.append(evidence_id_error)
+            errors.append(evidence_id_error)
         validated_claims.append(normalized)
 
     if not claims:
@@ -870,6 +962,14 @@ def main() -> int:
             "validation_status": status,
             "nanopublications": validated_claims,
         },
+    )
+    record_validation(
+        work,
+        draft_path,
+        out_path,
+        validated_claims,
+        validation,
+        all_errors,
     )
     print(json.dumps(validation, ensure_ascii=False, indent=2))
     if args.strict and all_errors:
